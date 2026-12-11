@@ -39,6 +39,7 @@ export default async function Settings({ searchParams }) {
         <Link href="/food"><span>Food &amp; supplies<small>Portions, label photos, running-low reminders</small></span><Chevron /></Link>
         <Link href="/vet"><span>Vet card<small>Vet phone, records, dangers</small></span><Chevron /></Link>
         <a href="#people"><span>People<small>Let someone else help with her</small></span></a>
+        <Link href="/system"><span>Updates<small>Check for and install new versions</small></span><Chevron /></Link>
         <a href="#cron"><span>Every-minute check<small>Free cron-job.org: makes the reminders run</small></span></a>
         <a href="#alerts"><span>Phone alerts<small>Set up once with the free ntfy app</small></span></a>
         <a href="#widget"><span>Home screen widget</span></a>

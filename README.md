@@ -15,7 +15,11 @@ widget. Built with Next.js for Vercel, with a free Turso database.
 4. In the app, Settings walks you through cron-job.org (the every-minute check that sends reminders), ntfy, the widget
    and the alarm Shortcut.
 
-Updates: every push to `main` deploys by itself.
+Updates: every push to `main` deploys by itself. In the app, Settings › Updates shows the running version, checks
+GitHub for a newer one, and (with a deploy hook) can publish it with one tap. Optional environment variables:
+
+- `DEPLOY_HOOK_URL`: a Vercel deploy hook for `main` (Settings › Git › Deploy Hooks), for the Update now button
+- `GITHUB_TOKEN`: a read-only token, only if this repository is private
 
 ## On your own computer
 
