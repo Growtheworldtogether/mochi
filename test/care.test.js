@@ -202,3 +202,12 @@ test('suggestions follow the rules and can be dismissed for the day', async () =
   out = await suggestions(s, now, list, await allTasks());
   assert.match(out.find((x) => x.id === 'slow-gain').text, /gained 40 g in 7 days/);
 });
+
+test('deep clean waits a week and nails two weeks after setup', async () => {
+  const day1 = await names('2026-12-11T06:00');
+  assert.ok(day1.includes('Weigh her') && day1.includes('Wash food and water bowls'));
+  assert.ok(!day1.includes('Deep clean litter box') && !day1.includes('Check nails'));
+  assert.ok((await names('2026-12-17T06:00')).includes('Deep clean litter box'));
+  assert.ok(!(await names('2026-12-17T06:00')).includes('Check nails'));
+  assert.ok((await names('2026-12-24T06:00')).includes('Check nails'));
+});
