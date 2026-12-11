@@ -36,8 +36,11 @@ export default async function Setup({ searchParams }) {
           <label className="field">Kitten&apos;s name<input name="name" defaultValue="Mochi" required maxLength={40} /></label>
           <label className="field">Birth date<input type="date" name="birth" /></label>
         </div>
-        <label className="field">Breed (optional)<input name="breed" defaultValue="Turkish Angora" maxLength={60} /></label>
-        <label className="field">Your time zone<select name="timezone" defaultValue="America/New_York">{zones.map((z) => <option key={z} value={z}>{z.replaceAll('_', ' ')}</option>)}</select></label>
+        <div className="two">
+          <label className="field">Breed (optional)<input name="breed" defaultValue="Turkish Angora" maxLength={60} /></label>
+          <label className="field">Day she came home<input type="date" name="came_home" /></label>
+        </div>
+        <label className="field">Your time zone<select name="timezone" defaultValue="Africa/Lagos">{zones.map((z) => <option key={z} value={z}>{z.replaceAll('_', ' ')}</option>)}</select></label>
         <label className="field">Password<input type="password" name="password" required minLength={10} autoComplete="new-password" /><small>At least 10 characters. You stay signed in on your phone.</small></label>
         <label className="field">Repeat password<input type="password" name="password2" required autoComplete="new-password" /></label>
         <button className="btn btn-primary btn-block" type="submit">Set up</button>

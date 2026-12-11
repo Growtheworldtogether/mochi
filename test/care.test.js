@@ -10,7 +10,7 @@ import { runReminders, snooze, alarmDue, useFetch } from '../lib/reminders.js';
 import { warnings } from '../lib/health.js';
 import { parseTime, span } from '../lib/time.js';
 
-const TZ = 'America/New_York';
+const TZ = 'Africa/Lagos';
 const at = (s) => DateTime.fromISO(s, { zone: TZ });
 const BIRTH = at('2026-10-13');
 let sent;
@@ -18,7 +18,7 @@ let s;
 
 beforeEach(async () => {
   useClient(createClient({ url: ':memory:' }));
-  await putSettings({ kitten_name: 'Mochi', kitten_birth: '2026-10-13', timezone: TZ, api_token: 'tok-123', ntfy_topic: 'mochi-abc', quiet_on: '0' });
+  await putSettings({ kitten_name: 'Mochi', kitten_birth: '2026-10-13', timezone: TZ, came_home: '2026-12-10', api_token: 'tok-123', ntfy_topic: 'mochi-abc', quiet_on: '0' });
   await seed(BIRTH, at('2026-12-11T06:00'));
   s = await getSettings();
   sent = [];
@@ -31,10 +31,26 @@ const titles = (t) => sent.filter((x) => x.title === `Mochi: ${t}`);
 
 test('meals follow her age', async () => {
   const now = await names('2026-12-11T06:00');
-  assert.ok(['Breakfast', 'Lunch', 'Dinner', 'Night meal'].every((n) => now.includes(n)));
+  assert.ok(['Breakfast', 'Lunch', 'Dinner', 'Last meal'].every((n) => now.includes(n)));
   const later = await names(BIRTH.plus({ weeks: 12 }).set({ hour: 6 }).toISO());
-  assert.ok(!later.includes('Night meal'));
+  assert.ok(!later.includes('Last meal'));
   assert.ok(['Breakfast', 'Lunch', 'Dinner'].every((n) => later.includes(n)));
+});
+
+test('week-one tasks follow the days since she came home', async () => {
+  const day2 = await names('2026-12-11T06:00');
+  assert.ok(day2.includes('Sit quietly with her'));
+  assert.ok(day2.includes('Supervised sitting-room time'));
+  const arrival = await names('2026-12-10T23:00');
+  assert.ok(!arrival.includes('Supervised sitting-room time'));
+  const day8 = await names('2026-12-17T06:00');
+  assert.ok(!day8.includes('Sit quietly with her') && !day8.includes('Supervised sitting-room time'));
+  assert.ok(day8.includes('Breakfast'));
+});
+
+test('breakfast is at 8', async () => {
+  const b = await find('2026-12-11T06:00', 'Breakfast');
+  assert.equal(b.dueAt.toFormat('HH:mm'), '08:00');
 });
 
 test('a plan made in the afternoon does not start with everything late', async () => {
@@ -50,14 +66,14 @@ test('a plan made in the afternoon does not start with everything late', async (
 });
 
 test('ticking off and undoing', async () => {
-  const b = await find('2026-12-11T07:20', 'Breakfast');
+  const b = await find('2026-12-11T08:20', 'Breakfast');
   assert.equal(b.state, 'late');
   assert.equal(b.lateMin, 20);
   const slot = await slotById(b.slotId);
-  assert.equal(await toggle(slot, at('2026-12-11T07:21')), true);
-  assert.equal(summary(await items(s, at('2026-12-11T07:22'))).done, 1);
-  assert.equal(await toggle(slot, at('2026-12-11T07:23')), false);
-  assert.equal(summary(await items(s, at('2026-12-11T07:24'))).done, 0);
+  assert.equal(await toggle(slot, at('2026-12-11T08:21')), true);
+  assert.equal(summary(await items(s, at('2026-12-11T08:22'))).done, 1);
+  assert.equal(await toggle(slot, at('2026-12-11T08:23')), false);
+  assert.equal(summary(await items(s, at('2026-12-11T08:24'))).done, 0);
 });
 
 test('every few days tasks come back after they are done', async () => {
@@ -70,40 +86,40 @@ test('every few days tasks come back after they are done', async () => {
 });
 
 test('reminders repeat until done, then stop', async () => {
-  await runReminders(s, at('2026-12-11T07:00'), 'https://mochi.example');
+  await runReminders(s, at('2026-12-11T08:00'), 'https://mochi.example');
   const first = titles('Breakfast')[0];
   assert.ok(first);
   assert.equal(first.topic, 'mochi-abc');
   assert.equal(first.priority, 4);
-  const b = await find('2026-12-11T07:00', 'Breakfast');
+  const b = await find('2026-12-11T08:00', 'Breakfast');
   assert.equal(first.actions[0].url, `https://mochi.example/api/done/${b.slotId}/2026-12-11`);
   assert.equal(first.actions[0].headers.Authorization, 'Bearer tok-123');
 
-  await runReminders(s, at('2026-12-11T07:03'), 'https://mochi.example');
+  await runReminders(s, at('2026-12-11T08:03'), 'https://mochi.example');
   assert.equal(titles('Breakfast').length, 1);
-  await runReminders(s, at('2026-12-11T07:05'), 'https://mochi.example');
+  await runReminders(s, at('2026-12-11T08:05'), 'https://mochi.example');
   assert.equal(titles('Breakfast').length, 2);
   const second = titles('Breakfast')[1];
   assert.equal(second.priority, 5);
   assert.match(second.message, /Still not done, 5 min late\. Reminder 2/);
 
-  await markDone(await slotById(b.slotId), at('2026-12-11T07:06'));
-  await runReminders(s, at('2026-12-11T07:30'), 'https://mochi.example');
+  await markDone(await slotById(b.slotId), at('2026-12-11T08:06'));
+  await runReminders(s, at('2026-12-11T08:30'), 'https://mochi.example');
   assert.equal(titles('Breakfast').length, 2);
 });
 
 test('one-reminder tasks are not repeated', async () => {
-  await runReminders(s, at('2026-12-11T20:00'), 'https://x');
-  await runReminders(s, at('2026-12-11T20:30'), 'https://x');
+  await runReminders(s, at('2026-12-11T17:30'), 'https://x');
+  await runReminders(s, at('2026-12-11T18:00'), 'https://x');
   assert.equal(titles('Brush coat, wipe eyes').length, 1);
 });
 
 test('quiet hours hold back everything but alarm tasks', async () => {
   await putSettings({ quiet_on: '1', quiet_start: '19:00', quiet_end: '23:30' });
   s = await getSettings();
-  await runReminders(s, at('2026-12-11T22:00'), 'https://x');
-  assert.equal(titles('Night meal').length, 1);
-  assert.equal(titles('Scoop litter (evening)').length, 0);
+  await runReminders(s, at('2026-12-11T22:15'), 'https://x');
+  assert.equal(titles('Last meal').length, 1);
+  assert.equal(titles('Scoop litter (bedtime)').length, 0);
 });
 
 test('quiet hours across midnight', async () => {
@@ -112,24 +128,24 @@ test('quiet hours across midnight', async () => {
   const { quiet } = await import('../lib/reminders.js');
   assert.equal(quiet(at('2026-12-11T23:30'), s), true);
   assert.equal(quiet(at('2026-12-11T03:00'), s), true);
-  assert.equal(quiet(at('2026-12-11T07:00'), s), false);
+  assert.equal(quiet(at('2026-12-11T08:00'), s), false);
 });
 
 test('snooze holds alerts back for 10 minutes', async () => {
-  await runReminders(s, at('2026-12-11T07:00'), 'https://x');
-  const b = await find('2026-12-11T07:01', 'Breakfast');
-  await snooze(await slotById(b.slotId), 10, at('2026-12-11T07:01'));
-  await runReminders(s, at('2026-12-11T07:08'), 'https://x');
+  await runReminders(s, at('2026-12-11T08:00'), 'https://x');
+  const b = await find('2026-12-11T08:01', 'Breakfast');
+  await snooze(await slotById(b.slotId), 10, at('2026-12-11T08:01'));
+  await runReminders(s, at('2026-12-11T08:08'), 'https://x');
   assert.equal(titles('Breakfast').length, 1);
-  await runReminders(s, at('2026-12-11T07:11'), 'https://x');
+  await runReminders(s, at('2026-12-11T08:11'), 'https://x');
   assert.equal(titles('Breakfast').length, 2);
 });
 
 test('the alarm rings once when a meal is late enough', async () => {
-  assert.equal(await alarmDue(s, at('2026-12-11T07:10')), null);
-  const it = await alarmDue(s, at('2026-12-11T07:16'));
+  assert.equal(await alarmDue(s, at('2026-12-11T08:10')), null);
+  const it = await alarmDue(s, at('2026-12-11T08:16'));
   assert.equal(it.name, 'Breakfast');
-  assert.equal(await alarmDue(s, at('2026-12-11T07:17')), null);
+  assert.equal(await alarmDue(s, at('2026-12-11T08:17')), null);
 });
 
 test('health warnings', async () => {
@@ -158,4 +174,31 @@ test('times are read in everyday formats', () => {
   assert.equal(span(18), '18 min');
   assert.equal(span(125), '2 h 5 min');
   assert.equal(span(3000), '2 days');
+});
+
+test('suggestions follow the rules and can be dismissed for the day', async () => {
+  const { suggestions } = await import('../lib/suggest.js');
+  const { allTasks } = await import('../lib/tasks.js');
+  const now = at('2026-12-11T20:30');
+  const list = await items(s, now);
+  let out = await suggestions(s, now, list, await allTasks());
+  const ids = out.map((x) => x.id);
+  assert.ok(ids.includes('evening-play'));
+  assert.ok(ids.includes('first-days'));
+  assert.ok(ids.includes('weigh-first'));
+  assert.equal(out[0].id, 'evening-play'); // actions before info
+  assert.match(out.find((x) => x.id === 'first-days').text, /^Day 2 home/);
+
+  await putSettings({ dismissed: JSON.stringify({ date: '2026-12-11', ids: ['evening-play'] }) });
+  s = await getSettings();
+  out = await suggestions(s, now, list, await allTasks());
+  assert.ok(!out.some((x) => x.id === 'evening-play'));
+
+  await run('INSERT INTO health_logs (logged_on, stool) VALUES (?, ?)', ['2026-12-11', 'soft']);
+  out = await suggestions(s, now, list, await allTasks());
+  assert.ok(out.some((x) => x.id === 'soft-once'));
+  await run('INSERT INTO health_logs (logged_on, weight_g) VALUES (?, ?)', ['2026-12-04', 900]);
+  await run("UPDATE health_logs SET weight_g = 940 WHERE logged_on = '2026-12-11'");
+  out = await suggestions(s, now, list, await allTasks());
+  assert.match(out.find((x) => x.id === 'slow-gain').text, /gained 40 g in 7 days/);
 });

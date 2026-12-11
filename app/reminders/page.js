@@ -3,7 +3,7 @@ import Shell, { Chevron } from '@/components/Shell';
 import { requireUser } from '@/lib/session';
 import { on } from '@/lib/settings';
 import { allTasks, scheduleText, ageText } from '@/lib/tasks';
-import { weeks, fitsAge } from '@/lib/kitten';
+import { stage, fitsAge } from '@/lib/kitten';
 import { saveReminderSettings } from './actions';
 
 export const dynamic = 'force-dynamic';
@@ -16,10 +16,10 @@ function Seg({ name, values, current }) {
 export default async function Reminders({ searchParams }) {
   const sp = await searchParams;
   const { s, now } = await requireUser();
-  const w = weeks(s, now);
+  const [w, d] = stage(s, now);
   const tasks = await allTasks();
-  const current = tasks.filter((t) => fitsAge(t, w));
-  const other = tasks.filter((t) => !fitsAge(t, w));
+  const current = tasks.filter((t) => fitsAge(t, w, d));
+  const other = tasks.filter((t) => !fitsAge(t, w, d));
 
   return (
     <Shell active="settings" ok={sp.ok} error={sp.error}>
@@ -45,7 +45,7 @@ export default async function Reminders({ searchParams }) {
         <div className="menu">
           {current.map((t) => (
             <Link key={t.id} href={`/tasks/${t.id}`}>
-              <span>{t.title}<small>{scheduleText(t)}</small>
+              <span>{t.title}<small>{scheduleText(t)}{ageText(t) ? ` · ${ageText(t)}` : ''}</small>
                 <span className="tags">
                   {!t.active ? <span className="tag">Off</span> : null}
                   {t.repeat_until_done ? <span className="tag tag-on">Repeats until done</span> : <span className="tag">One reminder</span>}
@@ -61,7 +61,7 @@ export default async function Reminders({ searchParams }) {
 
       {other.length ? (
         <section className="group">
-          <h2 className="label">For other ages</h2>
+          <h2 className="label">For other ages or later</h2>
           <div className="menu">
             {other.map((t) => <Link key={t.id} href={`/tasks/${t.id}`}><span>{t.title}<small>{ageText(t)} · {scheduleText(t)}</small></span><Chevron /></Link>)}
           </div>

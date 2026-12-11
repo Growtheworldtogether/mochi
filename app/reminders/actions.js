@@ -30,10 +30,14 @@ function readTask(form, back) {
   const every = Number(form.get('every_days'));
   if (![1, 2, 3, 7, 14, 30].includes(every)) fail(back, 'Pick how often.');
   const category = CATEGORIES[form.get('category')] ? String(form.get('category')) : 'care';
-  const num = (k) => { const v = String(form.get(k) || '').trim(); return v === '' ? null : Math.max(0, Math.min(520, Math.round(Number(v)))); };
+  const num = (k) => { const v = String(form.get(k) || '').trim(); return v === '' || !Number.isFinite(Number(v)) ? null : Math.max(0, Math.min(3650, Math.round(Number(v)))); };
   const from = num('from_weeks');
   const to = num('to_weeks');
   if (from !== null && to !== null && to <= from) fail(back, 'The end age must be after the start age.');
+  // Shown as day numbers (day 1 = the day she came home), stored as days since then.
+  const fd = num('from_day');
+  const td = num('to_day');
+  if (fd !== null && td !== null && td < fd) fail(back, 'The last day must be on or after the first day.');
   const times = new Map();
   for (let i = 0; i < 8; i++) {
     const raw = String(form.get(`at_${i}`) || '').trim();
@@ -45,7 +49,7 @@ function readTask(form, back) {
   if (!times.size) fail(back, 'Give it at least one time.');
   const list = [...times.entries()].slice(0, every > 1 ? 1 : 8);
   return {
-    task: { title, detail: String(form.get('detail') || '').trim().slice(0, 160) || null, category, every_days: every, from_weeks: from, to_weeks: to,
+    task: { title, detail: String(form.get('detail') || '').trim().slice(0, 160) || null, category, every_days: every, from_weeks: from, to_weeks: to, from_days: fd !== null ? Math.max(0, fd - 1) : null, to_days: td,
       repeat_until_done: form.get('repeat_until_done') ? 1 : 0, alarm: form.get('alarm') ? 1 : 0, active: form.get('active') ? 1 : 0 },
     times: list,
   };
@@ -80,12 +84,12 @@ export async function saveTask(form) {
   const { task: t, times } = readTask(form, back);
   let taskId = id;
   if (id) {
-    await run('UPDATE tasks SET title=?, detail=?, category=?, every_days=?, from_weeks=?, to_weeks=?, repeat_until_done=?, alarm=?, active=? WHERE id=?',
-      [t.title, t.detail, t.category, t.every_days, t.from_weeks, t.to_weeks, t.repeat_until_done, t.alarm, t.active, id]);
+    await run('UPDATE tasks SET title=?, detail=?, category=?, every_days=?, from_weeks=?, to_weeks=?, from_days=?, to_days=?, repeat_until_done=?, alarm=?, active=? WHERE id=?',
+      [t.title, t.detail, t.category, t.every_days, t.from_weeks, t.to_weeks, t.from_days, t.to_days, t.repeat_until_done, t.alarm, t.active, id]);
   } else {
     const max = (await q('SELECT COALESCE(MAX(sort), 0) AS m FROM tasks'))[0].m;
-    taskId = (await run('INSERT INTO tasks (title, detail, category, every_days, from_weeks, to_weeks, repeat_until_done, alarm, active, sort, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
-      [t.title, t.detail, t.category, t.every_days, t.from_weeks, t.to_weeks, t.repeat_until_done, t.alarm, t.active, Number(max) + 1, utc(now)])).id;
+    taskId = (await run('INSERT INTO tasks (title, detail, category, every_days, from_weeks, to_weeks, from_days, to_days, repeat_until_done, alarm, active, sort, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      [t.title, t.detail, t.category, t.every_days, t.from_weeks, t.to_weeks, t.from_days, t.to_days, t.repeat_until_done, t.alarm, t.active, Number(max) + 1, utc(now)])).id;
   }
   await syncTimes(taskId, times, now);
   ok('/reminders', id ? 'Saved.' : 'Task added.');

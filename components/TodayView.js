@@ -43,14 +43,29 @@ export default function TodayView({ initial }) {
     }
   }
 
-  const { items, summary, mood, next } = data;
+  async function dismiss(id) {
+    const r = await fetch('/api/tip', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+    if (r.ok) setData(await r.json());
+  }
+
+  const { items, summary, mood, next, tip } = data;
   const now = items.filter((i) => !i.done && (i.state === 'late' || i.state === 'now'));
   const later = items.filter((i) => !i.done && i.state === 'later');
   const done = items.filter((i) => i.done);
   const pct = summary.total ? Math.round((summary.done / summary.total) * 100) : 0;
 
+  const blocks = ['Morning', 'Midday', 'Evening', 'Bedtime'].map((b) => [b, later.filter((i) => i.block === b)]).filter(([, l]) => l.length);
+
   return (
     <>
+      {tip ? (
+        <section className={`tip tip-${tip.level}`} role={tip.level === 'alert' ? 'alert' : undefined}>
+          <span className="tip-text">{tip.text}</span>
+          <button type="button" className="tip-x" onClick={() => dismiss(tip.id)} aria-label="Dismiss for today">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>
+          </button>
+        </section>
+      ) : null}
       <section className="hero card">
         <div className="hero-cat">
           <Kitten mood={mood} hop={hop} />
@@ -87,19 +102,24 @@ export default function TodayView({ initial }) {
           </section>
         ) : null}
 
-        {later.length ? (
+        {blocks.length ? (
           <section className="group">
             <h2 className="label">Later today</h2>
-            <div className="list">
-              {later.map((i) => (
-                <button key={i.key} type="button" className={`row${busy === i.slotId ? ' ticking' : ''}`} disabled={busy === i.slotId} onClick={() => tick(i.slotId)}>
-                  <span className="ring ring-sm" aria-hidden="true" />
-                  <span className="row-name">{i.name}</span>
-                  <span className="row-time">{i.time}</span>
-                  <span className="sr-only">Mark done</span>
-                </button>
-              ))}
-            </div>
+            {blocks.map(([b, list]) => (
+              <div key={b} className="block">
+                <h3 className="sublabel">{b}</h3>
+                <div className="list">
+                  {list.map((i) => (
+                    <button key={i.key} type="button" className={`row${busy === i.slotId ? ' ticking' : ''}`} disabled={busy === i.slotId} onClick={() => tick(i.slotId)}>
+                      <span className="ring ring-sm" aria-hidden="true" />
+                      <span className="row-name">{i.name}</span>
+                      <span className="row-time">{i.time}</span>
+                      <span className="sr-only">Mark done</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
           </section>
         ) : null}
 

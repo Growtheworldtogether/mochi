@@ -15,12 +15,14 @@ export async function saveProfile(form) {
   if (!Intl.supportedValuesOf('timeZone').includes(tz) && tz !== 'UTC') fail('/settings', 'Pick your time zone from the list.');
   const birth = String(form.get('kitten_birth') || '') || null;
   if (birth && (!DateTime.fromISO(birth).isValid || birth > now.toISODate())) fail('/settings', 'Enter her birth date, not a future date.');
+  const home = String(form.get('came_home') || '') || null;
+  if (home && (!DateTime.fromISO(home).isValid || home > now.toISODate())) fail('/settings', 'Enter the day she came home, not a future date.');
   const server = String(form.get('ntfy_server') || '').trim();
   if (!/^https?:\/\/\S+$/.test(server)) fail('/settings', 'Enter the alert server as a web address.');
   const topic = String(form.get('ntfy_topic') || '').trim();
   if (!/^[A-Za-z0-9_-]{6,64}$/.test(topic)) fail('/settings', 'The topic needs 6 to 64 letters, numbers, dashes or underscores.');
   await putSettings({
-    kitten_name: name, kitten_birth: birth, kitten_breed: String(form.get('kitten_breed') || '').trim().slice(0, 60) || null, timezone: tz,
+    kitten_name: name, kitten_birth: birth, kitten_breed: String(form.get('kitten_breed') || '').trim().slice(0, 60) || null, came_home: home, timezone: tz,
     ntfy_server: server, ntfy_topic: topic, ntfy_token: String(form.get('ntfy_token') || '').trim() || null,
   });
   ok('/settings', 'Settings saved.');

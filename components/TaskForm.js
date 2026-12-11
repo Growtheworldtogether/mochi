@@ -38,10 +38,12 @@ export default function TaskForm({ task, error }) {
         <label className="switch"><span>Also ring the alarm<small>If it is still not done after the time set in Reminders</small></span><input type="checkbox" name="alarm" value="1" defaultChecked={task.alarm} /></label>
         <label className="switch"><span>On<small>Turn off to pause this task without deleting it</small></span><input type="checkbox" name="active" value="1" defaultChecked={task.active} /></label>
         <details>
-          <summary className="small" style={{ cursor: 'pointer', fontWeight: 600 }}>Only at certain ages</summary>
+          <summary className="small" style={{ cursor: 'pointer', fontWeight: 600 }}>Only at certain ages or days</summary>
           <div className="two" style={{ marginTop: 10 }}>
             <label className="field">From (weeks old)<input type="number" name="from_weeks" min="0" max="520" defaultValue={task.from_weeks ?? ''} /></label>
             <label className="field">Until (weeks old)<input type="number" name="to_weeks" min="1" max="520" defaultValue={task.to_weeks ?? ''} /></label>
+            <label className="field">From day home<input type="number" name="from_day" min="1" max="3650" defaultValue={task.from_days != null ? task.from_days + 1 : ''} /><small>Day 1 is the day she came home</small></label>
+            <label className="field">Until day home<input type="number" name="to_day" min="1" max="3650" defaultValue={task.to_days ?? ''} /><small>Last day it shows</small></label>
           </div>
         </details>
         <button className="btn btn-primary btn-block" type="submit">Save</button>

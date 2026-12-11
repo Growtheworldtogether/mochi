@@ -5,7 +5,7 @@ import CopyBox from '@/components/CopyBox';
 import Confirm from '@/components/Confirm';
 import { requireUser, baseUrl } from '@/lib/session';
 import { allTasks } from '@/lib/tasks';
-import { weeks, fitsAge } from '@/lib/kitten';
+import { stage, fitsAge } from '@/lib/kitten';
 import { pretty } from '@/lib/time';
 import { widgetScript } from '@/lib/widgetScript';
 import { saveProfile, testAlert, newKey } from './actions';
@@ -18,9 +18,9 @@ export default async function Settings({ searchParams }) {
   const sp = await searchParams;
   const { s, now } = await requireUser();
   const url = await baseUrl();
-  const w = weeks(s, now);
+  const [w, d] = stage(s, now);
   const after = Number(s.alarm_after) || 15;
-  const alarmTimes = [...new Set((await allTasks()).filter((t) => t.active && t.alarm && fitsAge(t, w))
+  const alarmTimes = [...new Set((await allTasks()).filter((t) => t.active && t.alarm && fitsAge(t, w, d))
     .flatMap((t) => t.slots).map((x) => { const [h, m] = x.at.split(':').map(Number); const d = now.set({ hour: h, minute: m }).plus({ minutes: after }); return d.toFormat('HH:mm'); }))].sort().map(pretty);
   const cronUrl = `${url}/api/cron?token=${s.api_token}`;
   const alarmUrl = `${url}/api/alarm?token=${s.api_token}`;
@@ -44,7 +44,10 @@ export default async function Settings({ searchParams }) {
           <label className="field">Name<input name="kitten_name" defaultValue={s.kitten_name} required maxLength={40} /></label>
           <label className="field">Birth date<input type="date" name="kitten_birth" defaultValue={s.kitten_birth ?? ''} max={now.toISODate()} /></label>
         </div>
-        <label className="field">Breed<input name="kitten_breed" defaultValue={s.kitten_breed ?? ''} maxLength={60} /></label>
+        <div className="two">
+          <label className="field">Breed<input name="kitten_breed" defaultValue={s.kitten_breed ?? ''} maxLength={60} /></label>
+          <label className="field">Came home<input type="date" name="came_home" defaultValue={s.came_home ?? ''} max={now.toISODate()} /></label>
+        </div>
         <label className="field">Your time zone<select name="timezone" defaultValue={s.timezone}>{zones.map((z) => <option key={z} value={z}>{z.replaceAll('_', ' ')}</option>)}</select></label>
         <details>
           <summary className="small" style={{ cursor: 'pointer', fontWeight: 600 }}>Alert server (leave as is unless you run your own)</summary>
