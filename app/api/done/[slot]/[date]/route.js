@@ -9,6 +9,6 @@ export async function POST(request, { params }) {
   if (date !== c.now.toISODate()) return Response.json({ ok: false, message: 'That reminder was for another day.' }, { status: 409 });
   const slot = await slotById(id);
   if (!slot) return Response.json({ ok: false }, { status: 404 });
-  await markDone(slot, c.now);
+  await markDone(slot, c.now, 'phone alert');
   return Response.json({ ok: true });
 }

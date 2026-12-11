@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { isNight } from '@/lib/night';
 import Shell, { Chevron } from '@/components/Shell';
 import { requireUser } from '@/lib/session';
 import { on } from '@/lib/settings';
@@ -22,7 +23,7 @@ export default async function Reminders({ searchParams }) {
   const other = tasks.filter((t) => !fitsAge(t, w, d));
 
   return (
-    <Shell active="settings" ok={sp.ok} error={sp.error}>
+    <Shell active="settings" ok={sp.ok} error={sp.error} night={isNight(now)}>
       <header>
         <div className="kicker"><Link href="/settings">Settings</Link></div>
         <h1 style={{ fontSize: 30, fontWeight: 800, letterSpacing: '-.5px' }}>Reminders and tasks</h1>

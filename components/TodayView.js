@@ -1,8 +1,9 @@
 'use client';
-// The Today list. One tap ticks a task off (or undoes it) without reloading, and the kitten reacts.
+// The Today screen below the header. One tap ticks a task off (or undoes it) without reloading, and the kitten reacts.
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Kitten from './Kitten';
+import Icon from './Icon';
 
 function spanText(m) {
   if (m >= 1440) { const d = Math.floor(m / 1440); return `${d} ${d === 1 ? 'day' : 'days'}`; }
@@ -10,7 +11,46 @@ function spanText(m) {
   return `${Math.max(1, m)} min`;
 }
 
-export default function TodayView({ initial }) {
+function Sun() {
+  return (
+    <svg className="hero-deco" width="150" height="150" viewBox="0 0 150 150" style={{ right: -40, top: -50 }} aria-hidden="true">
+      <circle cx="75" cy="75" r="40" fill="#FFD9A8" /><circle cx="75" cy="75" r="62" fill="none" stroke="#FFD9A8" strokeWidth="8" strokeDasharray="4 14" strokeLinecap="round" />
+    </svg>
+  );
+}
+function Night() {
+  const stars = [[20, 20, 1.6], [70, 40, 1.2], [130, 18, 1.8], [175, 55, 1.1], [210, 25, 1.5], [250, 60, 1.2], [110, 70, 1], [40, 75, 1.3], [300, 70, 1.2]];
+  return (
+    <>
+      <svg className="hero-deco" width="358" height="170" viewBox="0 0 358 170" style={{ left: 0, top: 0 }} aria-hidden="true">
+        {stars.map(([x, y, r], i) => <circle key={i} cx={x} cy={y} r={r} fill="#fff" opacity={0.5 + (i % 3) * 0.2} />)}
+      </svg>
+      <svg className="hero-deco" width="26" height="26" viewBox="0 0 26 26" style={{ right: 12, top: 10 }} aria-hidden="true"><path d="M12 2a12 12 0 1 0 12 15A10 10 0 1 1 12 2z" fill="#F2D27A" /></svg>
+    </>
+  );
+}
+function Glow() {
+  return <svg className="hero-deco" width="160" height="160" viewBox="0 0 160 160" style={{ right: -50, bottom: -60 }} aria-hidden="true"><circle cx="80" cy="80" r="70" fill="#FFC9A0" opacity=".55" /></svg>;
+}
+
+/** The big card's look and words for this moment. */
+function heroFor(data, hour) {
+  const { summary, mood, items } = data;
+  const late = items.find((i) => !i.done && i.state === 'late');
+  if (mood === 'hungry' && late) {
+    return { cls: 'hero-late', deco: <Glow />, title: /meal|breakfast|lunch|dinner/i.test(late.name) ? `She's waiting for ${late.name.toLowerCase()}` : `${late.name} is late`, sub: `${spanText(late.lateMin)} late. ${summary.done} of ${summary.total} done today.` };
+  }
+  const night = hour >= 21 || hour < 6;
+  if (mood === 'sleepy') return { cls: night ? 'hero-night' : 'hero-day', deco: night ? <Night /> : null, title: 'All done for today', sub: `${summary.done} of ${summary.total}. She's fed, clean and happy.${night ? ' Goodnight!' : ''}` };
+  const next = items.find((i) => !i.done);
+  const nextText = next ? `Next: ${next.name.toLowerCase()} at ${next.time}.` : '';
+  if (night && hour < 6) return { cls: 'hero-night', deco: <Night />, title: 'Sleep tight', sub: `${nextText} Quiet hours are on, but meals still ring.` };
+  if (night) return { cls: 'hero-night', deco: <Night />, title: 'Almost bedtime', sub: `${summary.done} of ${summary.total} done. ${nextText}` };
+  if (hour < 12) return { cls: 'hero-morning', deco: <Sun />, title: 'Good morning!', sub: `${summary.done} of ${summary.total} done. ${nextText}` };
+  return { cls: 'hero-day', deco: null, title: hour < 17 ? 'Good afternoon' : 'Good evening', sub: `${summary.done} of ${summary.total} done. ${nextText}` };
+}
+
+export default function TodayView({ initial, hour }) {
   const [data, setData] = useState(initial);
   const [busy, setBusy] = useState(null);
   const [hop, setHop] = useState(false);
@@ -23,9 +63,10 @@ export default function TodayView({ initial }) {
 
   // Coming back to the app later: show the list as it is now.
   useEffect(() => {
-    const onShow = () => { if (document.visibilityState === 'visible' && Date.now() - loadedAt.current > 60000) refresh(); };
+    const stale = () => document.visibilityState === 'visible' && Date.now() - loadedAt.current > 60000;
+    const onShow = () => { if (stale()) location.reload(); };
     document.addEventListener('visibilitychange', onShow);
-    const t = setInterval(() => { if (document.visibilityState === 'visible' && Date.now() - loadedAt.current > 60000) refresh(); }, 30000);
+    const t = setInterval(() => { if (stale()) refresh(); }, 30000);
     return () => { document.removeEventListener('visibilitychange', onShow); clearInterval(t); };
   }, []);
 
@@ -48,36 +89,41 @@ export default function TodayView({ initial }) {
     if (r.ok) setData(await r.json());
   }
 
-  const { items, summary, mood, next, tip } = data;
+  const { items, summary, mood, next, tip, portion } = data;
   const now = items.filter((i) => !i.done && (i.state === 'late' || i.state === 'now'));
   const later = items.filter((i) => !i.done && i.state === 'later');
   const done = items.filter((i) => i.done);
   const pct = summary.total ? Math.round((summary.done / summary.total) * 100) : 0;
-
   const blocks = ['Morning', 'Midday', 'Evening', 'Bedtime'].map((b) => [b, later.filter((i) => i.block === b)]).filter(([, l]) => l.length);
+  const h = heroFor(data, hour);
+  const sub = (i) => [i.category === 'meal' && portion ? portion : i.detail, `${i.state === 'late' ? 'was due' : 'due'} ${i.day ?? i.time}`].filter(Boolean).join(' · ');
 
   return (
     <>
       {tip ? (
         <section className={`tip tip-${tip.level}`} role={tip.level === 'alert' ? 'alert' : undefined}>
-          <span className="tip-text">{tip.text}</span>
+          <svg className="tip-ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={tip.level === 'alert' ? '#C2560C' : '#E8B54A'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" /></svg>
+          <span className="tip-text">{tip.text}{tip.link ? <> <Link href={tip.link}>More</Link></> : null}</span>
           <button type="button" className="tip-x" onClick={() => dismiss(tip.id)} aria-label="Dismiss for today">
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>
           </button>
         </section>
       ) : null}
-      <section className="hero card">
+
+      <section className={`hero ${h.cls}`}>
+        {h.deco}
         <div className="hero-cat">
-          <Kitten mood={mood} hop={hop} />
+          <Kitten mood={mood} hop={hop} size={140} />
           {mood === 'hungry' ? <div className="bubble">Meow!</div> : null}
         </div>
         <div className="hero-text">
-          <div className="progress-line"><strong>{summary.done} of {summary.total} done</strong>{summary.late ? <span className="late-count">{summary.late} late</span> : null}</div>
+          <div className="hero-title">{h.title}</div>
+          <div className="hero-sub">{h.sub}</div>
           <div className="bar" role="progressbar" aria-label="Done today" aria-valuemin={0} aria-valuemax={summary.total} aria-valuenow={summary.done}><i style={{ width: `${pct}%` }} /></div>
           {next ? (
             <Link className="next" href="/dates">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
-              <span>Next: <strong>{next.title}</strong>{next.when ? ` · ${next.when}` : ''}</span>
+              <span>{next.title}{next.when ? ` · ${next.when}` : ''}</span>
             </Link>
           ) : null}
         </div>
@@ -90,12 +136,13 @@ export default function TodayView({ initial }) {
             {now.map((i) => (
               <button key={i.key} type="button" disabled={busy === i.slotId} onClick={() => tick(i.slotId)}
                 className={`task ${i.state === 'late' ? 'task-late' : 'task-now'}${busy === i.slotId ? ' ticking' : ''}`}>
-                <span className="ring" aria-hidden="true" />
+                <Icon name={i.icon} />
                 <span className="task-text">
                   <span className="task-name">{i.name}</span>
-                  <span className="task-sub">{i.detail ? `${i.detail} · ` : ''}{i.state === 'late' ? 'was due' : 'due'} {i.day ?? i.time}</span>
+                  <span className="task-sub">{sub(i)}</span>
                 </span>
                 {i.state === 'late' ? <span className="late-tag">{spanText(i.lateMin)} late</span> : null}
+                <span className="ring" aria-hidden="true" />
                 <span className="sr-only">Mark done</span>
               </button>
             ))}
@@ -111,8 +158,8 @@ export default function TodayView({ initial }) {
                 <div className="list">
                   {list.map((i) => (
                     <button key={i.key} type="button" className={`row${busy === i.slotId ? ' ticking' : ''}`} disabled={busy === i.slotId} onClick={() => tick(i.slotId)}>
-                      <span className="ring ring-sm" aria-hidden="true" />
-                      <span className="row-name">{i.name}</span>
+                      <Icon name={i.icon} />
+                      <span className="row-name">{i.name}{i.category === 'meal' && portion ? <small className="row-portion">{portion}</small> : null}</span>
                       <span className="row-time">{i.time}</span>
                       <span className="sr-only">Mark done</span>
                     </button>
@@ -123,8 +170,7 @@ export default function TodayView({ initial }) {
           </section>
         ) : null}
 
-        {!items.length ? <p className="empty">Nothing planned for today. Add tasks in Settings, Reminders and tasks.</p>
-          : !now.length && !later.length ? <p className="empty">All done for today. She&apos;s in good hands.</p> : null}
+        {!items.length ? <p className="empty">Nothing planned for today. Add tasks in Settings, Reminders and tasks.</p> : null}
 
         {done.length ? (
           <section className="group">
@@ -133,7 +179,8 @@ export default function TodayView({ initial }) {
               {done.map((i) => (
                 <button key={i.key} type="button" className="chip" title="Tap to undo" onClick={() => tick(i.slotId)}>
                   <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                  {i.name}<span className="sr-only">, done at {i.doneAt}. Tap to undo.</span>
+                  {i.name}{i.doneBy && i.doneBy !== 'phone alert' && data.people > 1 ? <small> · {i.doneBy}</small> : null}
+                  <span className="sr-only">, done at {i.doneAt}{i.doneBy ? ` by ${i.doneBy}` : ''}. Tap to undo.</span>
                 </button>
               ))}
             </div>

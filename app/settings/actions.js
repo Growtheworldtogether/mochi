@@ -4,7 +4,9 @@ import { DateTime } from 'luxon';
 import { requireUser } from '@/lib/session';
 import { putSettings } from '@/lib/settings';
 import { publish } from '@/lib/reminders';
-import { baseUrl } from '@/lib/session';
+import { baseUrl, hashPassword, checkPassword } from '@/lib/session';
+import { one, run, q } from '@/lib/db';
+import { utc } from '@/lib/time';
 import { ok, fail } from '@/lib/flash';
 
 export async function saveProfile(form) {
@@ -39,4 +41,33 @@ export async function newKey() {
   await requireUser();
   await putSettings({ api_token: crypto.randomBytes(24).toString('base64url') });
   ok('/settings', 'New key made. Update cron-job.org, the widget script and the Shortcut with it: the old key no longer works.');
+}
+
+export async function addPerson(form) {
+  const { now } = await requireUser();
+  const name = String(form.get('name') || '').trim().slice(0, 30);
+  if (!name) fail('/settings', 'Give them a name.');
+  const pw = String(form.get('password') || '');
+  if (pw.length < 10) fail('/settings', 'Give them a password of at least 10 characters.');
+  if (await one('SELECT id FROM people WHERE lower(name) = lower(?)', [name])) fail('/settings', 'Someone already has that name.');
+  await run('INSERT INTO people (name, password_hash, owner, created_at) VALUES (?, ?, 0, ?)', [name, hashPassword(pw), utc(now)]);
+  ok('/settings', `${name} can now sign in. Share the ntfy topic with them too, so they get the alerts.`);
+}
+
+export async function removePerson(form) {
+  const { me } = await requireUser();
+  const p = await one('SELECT * FROM people WHERE id = ?', [Number(form.get('id'))]);
+  if (!p || p.owner || p.id === me.id) fail('/settings', 'You cannot remove yourself or the owner.');
+  await run('DELETE FROM people WHERE id = ?', [p.id]);
+  ok('/settings', `${p.name} can no longer sign in.`);
+}
+
+export async function changePassword(form) {
+  const { me } = await requireUser();
+  const p = await one('SELECT * FROM people WHERE id = ?', [me.id]);
+  if (!checkPassword(String(form.get('current') || ''), p.password_hash)) fail('/settings', 'Your current password is not right.');
+  const pw = String(form.get('password') || '');
+  if (pw.length < 10) fail('/settings', 'Use a new password of at least 10 characters.');
+  await run('UPDATE people SET password_hash = ? WHERE id = ?', [hashPassword(pw), me.id]);
+  ok('/settings', 'Password changed.');
 }

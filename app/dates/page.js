@@ -1,11 +1,15 @@
 import { DateTime } from 'luxon';
+import { isNight } from '@/lib/night';
 import Shell from '@/components/Shell';
 import Confirm from '@/components/Confirm';
 import { requireUser } from '@/lib/session';
 import { q } from '@/lib/db';
 import { allTasks } from '@/lib/tasks';
 import { feedingStage } from '@/lib/kitten';
-import { addDate, saveDate, toggleDone, deleteDate } from './actions';
+import { addDate, saveDate, toggleDone, deleteDate, tipToTask } from './actions';
+import { tipsFor } from '@/lib/tips';
+import { weeks } from '@/lib/kitten';
+import Link from 'next/link';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Vet & dates' };
@@ -20,11 +24,16 @@ export default async function Dates({ searchParams }) {
   const soonLimit = now.plus({ days: 7 }).toISODate();
 
   return (
-    <Shell active="dates" ok={sp.ok} error={sp.error}>
+    <Shell active="dates" ok={sp.ok} error={sp.error} night={isNight(now)}>
       <header>
         <div className="kicker">{s.kitten_birth ? `Born ${DateTime.fromISO(s.kitten_birth).toFormat('LLL d, yyyy')}` : 'Birth date not set'}{s.kitten_breed ? ` · ${s.kitten_breed}` : ''}</div>
         <h1 style={{ fontSize: 30, fontWeight: 800, letterSpacing: '-.5px' }}>Vet &amp; dates</h1>
       </header>
+
+      <Link href="/vet" className="card linkcard">
+        <span className="ticon" style={{ width: 38, height: 38, background: '#DDF0EC' }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0F6E6A" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="3" /><path d="M12 9v7M8.5 12.5h7" /></svg></span>
+        <span><strong>Vet card</strong><small>{s.vet_phone ? `Call ${s.vet_name || 'the vet'} · records · dangers` : 'Vet phone, records with photos, and what is dangerous for cats'}</small></span>
+      </Link>
 
       {stage.meals ? (
         <section className="card stage">
@@ -76,6 +85,17 @@ export default async function Dates({ searchParams }) {
           <button className="btn btn-primary" type="submit">Add</button>
         </form>
       </details>
+
+      <section className="group" id="tips">
+        <h2 className="label">This week at {weeks(s, now)} weeks</h2>
+        {tipsFor(weeks(s, now)).map((t) => (
+          <div key={t.id} className="card" style={{ padding: 14 }}>
+            <strong style={{ display: 'block', fontSize: 15 }}>{t.title}</strong>
+            <p className="small" style={{ margin: '4px 0 0', color: 'var(--soft)' }}>{t.text}</p>
+            {t.task ? <form action={tipToTask} style={{ marginTop: 8 }}><input type="hidden" name="tip" value={t.id} /><button className="btn btn-sm" type="submit">Add as a daily task</button></form> : null}
+          </div>
+        ))}
+      </section>
 
       {done.length ? (
         <section className="group">

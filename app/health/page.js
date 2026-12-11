@@ -1,4 +1,6 @@
+import Link from 'next/link';
 import { DateTime } from 'luxon';
+import { isNight } from '@/lib/night';
 import Shell from '@/components/Shell';
 import Confirm from '@/components/Confirm';
 import { requireUser } from '@/lib/session';
@@ -24,11 +26,13 @@ export default async function Health({ searchParams }) {
   const today = now.toISODate();
 
   return (
-    <Shell active="health" ok={sp.ok} error={sp.error}>
+    <Shell active="health" ok={sp.ok} error={sp.error} night={isNight(now)}>
       <header>
         <div className="kicker">Growth and health</div>
         <h1 style={{ fontSize: 30, fontWeight: 800, letterSpacing: '-.5px' }}>Health log</h1>
       </header>
+
+      <Link href="/food" className="card linkcard"><span className="ticon" style={{ width: 38, height: 38, background: '#FFE7D1' }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C2560C" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M3 12h18a9 9 0 0 1-18 0z" /></svg></span><span><strong>Food &amp; supplies</strong><small>Portions for her weight, and when food or litter runs out</small></span></Link>
 
       {warn.map((w) => <div key={w.text} className={`note note-${w.level}`} role={w.level === 'warn' ? 'alert' : undefined}>{w.text}</div>)}
 

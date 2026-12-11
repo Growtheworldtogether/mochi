@@ -3,7 +3,9 @@ import crypto from 'node:crypto';
 import { redirect } from 'next/navigation';
 import { DateTime } from 'luxon';
 import { getSettings, putSettings } from '@/lib/settings';
-import { hashPassword, startSession } from '@/lib/session';
+import { hashPassword, startSession, isSetUp } from '@/lib/session';
+import { run } from '@/lib/db';
+import { utc } from '@/lib/time';
 import { seed } from '@/lib/defaults';
 import { nowIn } from '@/lib/time';
 
@@ -11,7 +13,7 @@ const back = (msg) => redirect(`/setup?error=${encodeURIComponent(msg)}`);
 
 export async function setUp(form) {
   const s = await getSettings();
-  if (s.password_hash) redirect('/login');
+  if (await isSetUp(s)) redirect('/login');
   const code = process.env.APP_SETUP_CODE;
   if (process.env.VERCEL && !code) back('Add APP_SETUP_CODE in Vercel first (see the steps on this page).');
   if (code && String(form.get('code') || '').trim() !== code) back('That setup code does not match APP_SETUP_CODE in Vercel.');
@@ -37,7 +39,8 @@ export async function setUp(form) {
   });
   await seed(birth ? birth.startOf('day') : null, nowIn(tz));
   // Last, so a setup that failed part way can be run again.
-  await putSettings({ password_hash: hashPassword(pw) });
-  await startSession(secret);
+  const who = String(form.get('you') || '').trim().slice(0, 30) || 'Me';
+  const person = await run('INSERT INTO people (name, password_hash, owner, created_at) VALUES (?, ?, 1, ?)', [who, hashPassword(pw), utc(nowIn(tz))]);
+  await startSession(secret, person.id);
   redirect('/settings?ok=' + encodeURIComponent(`All set. Next: set up phone alerts below.`));
 }

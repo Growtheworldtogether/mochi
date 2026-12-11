@@ -211,3 +211,79 @@ test('deep clean waits a week and nails two weeks after setup', async () => {
   assert.ok(!(await names('2026-12-17T06:00')).includes('Check nails'));
   assert.ok((await names('2026-12-24T06:00')).includes('Check nails'));
 });
+
+test('portions: daily calories, grams per meal, pouches', async () => {
+  const { dailyKcal, portionPlan, mealText } = await import('../lib/food.js');
+  assert.equal(dailyKcal(900, 8), 162);
+  assert.equal(dailyKcal(2000, 20), Math.round(70 * Math.pow(2, 0.75) * 2));
+  let plan = await portionPlan(s, at('2026-12-11T09:00'), 4);
+  assert.equal(plan.why, 'weight');
+  await run('INSERT INTO health_logs (logged_on, weight_g) VALUES (?, ?)', ['2026-12-11', 900]);
+  plan = await portionPlan(s, at('2026-12-11T09:00'), 4);
+  assert.equal(plan.why, 'food');
+  await run("INSERT INTO foods (name, kind, kcal_per_100g, share, unit_g, created_at) VALUES ('Pouch', 'wet', 90, 70, 85, 'x')");
+  await run("INSERT INTO foods (name, kind, kcal_per_100g, share, created_at) VALUES ('Dry', 'dry', 400, 30, 'x')");
+  plan = await portionPlan(s, at('2026-12-11T09:00'), 4);
+  assert.equal(plan.kcal, 162);
+  const wet = plan.foods[0];
+  assert.equal(wet.gPerDay, Math.round((162 * 0.7) / 90 * 100)); // 126 g
+  assert.equal(wet.gPerMeal, Math.round(wet.gPerDay / 4 * 1) === wet.gPerMeal ? wet.gPerMeal : -1);
+  assert.equal(wet.unitsPerDay, 1.5);
+  assert.equal(plan.foods[1].gPerDay, 12);
+  assert.match(mealText(plan), /^32 g wet \+ 3 g dry$/);
+});
+
+test('reading labels', async () => {
+  const { parseLabel, parseChart } = await import('../lib/label.js');
+  assert.equal(parseLabel('Metabolisable energy: 3,850 kcal/kg').kcalPer100g, 385);
+  assert.equal(parseLabel('Calorie content (ME): 3800 kcal ME/kg, 412 kcal/cup').kcalPer100g, 380);
+  assert.equal(parseLabel('Energy 95 kcal/100g').kcalPer100g, 95);
+  assert.equal(parseLabel('Energie 400 kJ/100 g').kcalPer100g, 95.6);
+  const pouch = parseLabel('NET WT 3 OZ (85g) ... 72 kcal per pouch');
+  assert.equal(pouch.unitG, 85);
+  assert.equal(pouch.kcalPer100g, 84.7);
+  assert.equal(parseLabel('Chicken in gravy').kcalPer100g, null);
+  assert.deepEqual(parseChart('Kitten weight 0.5 - 1 kg 40 - 60 g per day\n1 - 2 kg 60 - 90 g', 900).gPerDay, 50);
+  assert.equal(parseChart('nothing here', 900), null);
+});
+
+test('supplies: days left and warnings at 5 then 2 days', async () => {
+  const { daysLeft, warnLevel } = await import('../lib/supplies.js');
+  const bag = { kind: 'food', size_g: 1500, opened_on: '2026-12-01' };
+  assert.equal(daysLeft(bag, '2026-12-11', 100), 5);
+  assert.equal(warnLevel(bag, 5), 5);
+  assert.equal(warnLevel({ ...bag, warned_level: 5 }, 5), null);
+  assert.equal(warnLevel({ ...bag, warned_level: 5 }, 2), 2);
+  const pouches = { kind: 'food', item_g: 85, items: 12, opened_on: '2026-12-08' };
+  assert.equal(daysLeft(pouches, '2026-12-11', 126), 5);
+  const litter = { kind: 'litter', guess_days: 21, opened_on: '2026-12-01' };
+  assert.equal(daysLeft(litter, '2026-12-11'), 11);
+  assert.equal(daysLeft({ ...litter, last_lasted_days: 14 }, '2026-12-11'), 4);
+  assert.equal(daysLeft({ kind: 'food', size_g: 100 }, '2026-12-11', 10), null);
+});
+
+test('weekly tips change with age', async () => {
+  const { tipsFor, tipOfTheWeek } = await import('../lib/tips.js');
+  assert.ok(tipsFor(8).some((t) => t.id === 'handle'));
+  assert.ok(!tipsFor(20).some((t) => t.id === 'handle'));
+  assert.ok(tipsFor(20).some((t) => t.id === 'teething'));
+  assert.ok(tipOfTheWeek(8));
+});
+
+test('task icons fit the task', async () => {
+  const { iconFor } = await import('../lib/icons.js');
+  const list = await items(s, at('2026-12-11T06:00'));
+  const icon = (n) => list.find((i) => i.name === n).icon;
+  assert.equal(icon('Breakfast'), 'bowl');
+  assert.equal(icon("Clear last night's food"), 'bin');
+  assert.equal(icon('Scoop litter (morning)'), 'scoop');
+  assert.equal(icon('Fresh water'), 'water');
+  assert.equal(icon('Sit quietly with her'), 'heart');
+  assert.equal(icon('Supervised sitting-room time'), 'sofa');
+  assert.equal(icon('Weigh her'), 'scale');
+  assert.equal(icon('Wash food and water bowls'), 'wash');
+  assert.equal(icon('Brush coat, wipe eyes'), 'comb');
+  assert.equal(icon('Top up dry kibble for the night'), 'bag');
+  assert.equal(iconFor({ title: 'Deworming', category: 'health' }), 'pill');
+  assert.equal(iconFor({ title: 'Anything', category: 'care', icon: 'star' }), 'star');
+});
