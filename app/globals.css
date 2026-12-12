@@ -339,3 +339,10 @@ input::-webkit-date-and-time-value { text-align: left; margin: 0; }
 .sk-card.short { height: 70px; }
 @keyframes sk { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+
+/* Night from the first paint: the whole page, loading screens included. */
+html.night, html.night body { background: #121A33; color-scheme: dark; }
+html.night .app, html.night .page { background: #121A33; color: #F4F1EA; }
+html.night .sk { background: linear-gradient(90deg, rgba(255,255,255,.05), rgba(255,255,255,.10), rgba(255,255,255,.05)); background-size: 200% 100%; }
+html.night .card, html.night .list, html.night .menu { background: #1B2445; box-shadow: none; }
+html.night .tabs { background: rgba(22,28,48,.96); border-color: #2B3556; }

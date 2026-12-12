@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import NightSync from './NightSync';
 
 const TABS = [
   ['/', 'today', 'Today', <path key="i" d="M4 7h16M4 12h16M4 17h10" />],
@@ -12,7 +13,7 @@ const TABS = [
 export default function Shell({ active, ok, error, night = false, children }) {
   return (
     <div className={`app${night ? ' night' : ''}`}>
-      {night ? <style>{'html,body{background:#121A33}'}</style> : null}
+      <NightSync night={night} />
       <main className="page" id="main">
         {ok ? <div className="flash flash-ok" role="status">{ok}</div> : null}
         {error ? <div className="flash flash-bad" role="alert">{error}</div> : null}
