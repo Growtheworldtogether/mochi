@@ -27,7 +27,7 @@ export default async function Settings({ searchParams }) {
   const alarmTimes = [...new Set((await allTasks()).filter((t) => t.active && t.alarm && fitsAge(t, w, d))
     .flatMap((t) => t.slots).map((x) => { const [h, m] = x.at.split(':').map(Number); const d = now.set({ hour: h, minute: m }).plus({ minutes: after }); return d.toFormat('HH:mm'); }))].sort().map(pretty);
   const cronUrl = `${url}/api/cron?token=${s.api_token}`;
-  const alarmUrl = `${url}/api/alarm?token=${s.api_token}`;
+  const alarmUrl = `${url}/api/alarm?format=text&token=${s.api_token}`;
   const zones = Intl.supportedValuesOf('timeZone');
 
   return (
@@ -117,8 +117,7 @@ export default async function Settings({ searchParams }) {
         <ol className="steps">
           <li>Open <strong>Shortcuts › Automation › +</strong>, choose <strong>Time of Day</strong>, set the first time below, Daily, and <strong>Run Immediately</strong>.</li>
           <li>Add <strong>Get Contents of URL</strong> with this address:<CopyBox value={alarmUrl} label="Alarm check address" /></li>
-          <li>Add <strong>Get Dictionary Value</strong>, Key: <strong>ring</strong>.</li>
-          <li>Add <strong>If</strong>: Dictionary Value <strong>has any value</strong>. Inside it (between If and Otherwise), add <strong>Start Timer</strong> for 1 second.</li>
+          <li>Add <strong>If</strong>: <strong>Contents of URL</strong> · <strong>contains</strong> · <strong>yes</strong>. Inside it (between If and Otherwise), add <strong>Start Timer</strong> for 1 second.</li>
           <li>Make the same automation for each time: <strong>{alarmTimes.length ? alarmTimes.join(', ') : 'none yet: no task rings the alarm'}</strong>. When her meal times change, these change too.</li>
         </ol>
       </section>
