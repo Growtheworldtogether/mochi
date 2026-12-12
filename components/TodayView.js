@@ -4,12 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Kitten from './Kitten';
 import Icon from './Icon';
-
-function spanText(m) {
-  if (m >= 1440) { const d = Math.floor(m / 1440); return `${d} ${d === 1 ? 'day' : 'days'}`; }
-  if (m >= 60) { const h = Math.floor(m / 60); const r = m % 60; return `${h} h${r ? ` ${r} min` : ''}`; }
-  return `${Math.max(1, m)} min`;
-}
+import { heroFor as heroWords, spanText } from '@/lib/hero';
 
 function Sun() {
   return (
@@ -33,22 +28,8 @@ function Glow() {
   return <svg className="hero-deco" width="160" height="160" viewBox="0 0 160 160" style={{ right: -50, bottom: -60 }} aria-hidden="true"><circle cx="80" cy="80" r="70" fill="#FFC9A0" opacity=".55" /></svg>;
 }
 
-/** The big card's look and words for this moment. */
-function heroFor(data, hour) {
-  const { summary, mood, items } = data;
-  const late = items.find((i) => !i.done && i.state === 'late');
-  if (mood === 'hungry' && late) {
-    return { cls: 'hero-late', deco: <Glow />, title: /meal|breakfast|lunch|dinner/i.test(late.name) ? `She's waiting for ${late.name.toLowerCase()}` : `${late.name} is late`, sub: `${spanText(late.lateMin)} late. ${summary.done} of ${summary.total} done today.` };
-  }
-  const night = hour >= 21 || hour < 6;
-  if (mood === 'sleepy') return { cls: night ? 'hero-night' : 'hero-day', deco: night ? <Night /> : null, title: 'All done for today', sub: `${summary.done} of ${summary.total}. She's fed, clean and happy.${night ? ' Goodnight!' : ''}` };
-  const next = items.find((i) => !i.done);
-  const nextText = next ? `Next: ${next.name.toLowerCase()} at ${next.time}.` : '';
-  if (night && hour < 6) return { cls: 'hero-night', deco: <Night />, title: 'Sleep tight', sub: `${nextText} Quiet hours are on, but meals still ring.` };
-  if (night) return { cls: 'hero-night', deco: <Night />, title: 'Almost bedtime', sub: `${summary.done} of ${summary.total} done. ${nextText}` };
-  if (hour < 12) return { cls: 'hero-morning', deco: <Sun />, title: 'Good morning!', sub: `${summary.done} of ${summary.total} done. ${nextText}` };
-  return { cls: 'hero-day', deco: null, title: hour < 17 ? 'Good afternoon' : 'Good evening', sub: `${summary.done} of ${summary.total} done. ${nextText}` };
-}
+const DECO = { morning: () => <Sun />, late: () => <Glow />, night: () => <Night />, day: () => null };
+const CLS = { morning: 'hero-morning', late: 'hero-late', night: 'hero-night', day: 'hero-day' };
 
 export default function TodayView({ initial, hour }) {
   const [data, setData] = useState(initial);
@@ -95,7 +76,8 @@ export default function TodayView({ initial, hour }) {
   const done = items.filter((i) => i.done);
   const pct = summary.total ? Math.round((summary.done / summary.total) * 100) : 0;
   const blocks = ['Morning', 'Midday', 'Evening', 'Bedtime'].map((b) => [b, later.filter((i) => i.block === b)]).filter(([, l]) => l.length);
-  const h = heroFor(data, hour);
+  const w = heroWords(data, hour);
+  const h = { ...w, cls: CLS[w.period], deco: DECO[w.period]() };
   const sub = (i) => [i.category === 'meal' && portion ? portion : i.detail, `${i.state === 'late' ? 'was due' : 'due'} ${i.day ?? i.time}`].filter(Boolean).join(' · ');
 
   return (

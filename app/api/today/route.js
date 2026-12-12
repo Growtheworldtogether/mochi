@@ -1,25 +1,35 @@
 import { DateTime } from 'luxon';
 import { fromPhone } from '@/lib/api';
-import { items, summary } from '@/lib/today';
-import { one } from '@/lib/db';
-import { suggestions } from '@/lib/suggest';
-import { allTasks } from '@/lib/tasks';
+import { todayData } from '@/lib/todayData';
+import { heroFor, spanText } from '@/lib/hero';
+import { ICONS } from '@/lib/icons';
 
 export const dynamic = 'force-dynamic';
 
-/** What the home screen widget shows. */
+/** What the home screen widget shows: the same moment, words and colours as the Today screen. */
 export async function GET(request) {
   const c = await fromPhone(request);
   if (c.error) return c.error;
-  const list = await items(c.s, c.now);
-  const tips = await suggestions(c.s, c.now, list, await allTasks());
-  const m = await one('SELECT * FROM milestones WHERE done_on IS NULL AND due_on IS NOT NULL ORDER BY due_on LIMIT 1');
+  const d = await todayData(c.s, c.now);
+  const hero = heroFor(d, c.now.hour);
+  const open = d.items.filter((i) => !i.done);
   return Response.json({
     name: c.s.kitten_name,
     date: c.now.toISODate(),
-    summary: summary(list),
-    tip: tips[0]?.tip ?? null,
-    pending: list.filter((i) => !i.done).slice(0, 4).map((i) => ({ name: i.name, time: i.dueAt.toFormat('h:mm a'), late: i.state === 'late' })),
-    next: m ? { title: m.title, date: DateTime.fromISO(m.due_on).toFormat('LLL d'), days: Math.round(DateTime.fromISO(m.due_on).diff(DateTime.fromISO(c.now.toISODate()), 'days').days) } : null,
+    time: c.now.toFormat('h:mm a'),
+    summary: d.summary,
+    mood: d.mood,
+    period: hero.period,
+    title: hero.title,
+    sub: hero.sub,
+    kitten: `${c.origin}/widget/kitten-${d.mood}.png`,
+    portion: d.portion,
+    pending: open.slice(0, 6).map((i) => ({
+      name: i.name, time: i.time, late: i.state === 'late', lateText: i.state === 'late' ? `${spanText(i.lateMin)} late` : null,
+      icon: i.icon, bg: (ICONS[i.icon] || ICONS.star)[0], fg: (ICONS[i.icon] || ICONS.star)[1], meal: i.category === 'meal',
+    })),
+    tip: d.tip ? d.tip.tip || null : null,
+    next: d.next ? { title: d.next.title, when: d.next.when } : null,
+    url: `${c.origin}/`,
   });
 }
