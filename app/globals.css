@@ -325,3 +325,10 @@ label.btn input[type=file] { display: none; }
 .linkcard strong { display: block; font-size: 15px; }
 .linkcard small { font-size: 12.5px; color: var(--muted); }
 .hero-night .hero-text { padding-right: 22px; }
+
+/* Keep every field inside its card, also on iPhone where date and time fields have a wide built-in size. */
+.two > *, .field, .form > * { min-width: 0; }
+.field input, .field select, .field textarea, .input, .copyrow input { min-width: 0; max-width: 100%; width: 100%; box-sizing: border-box; }
+input[type=date], input[type=time] { -webkit-appearance: none; appearance: none; display: block; min-height: 46px; line-height: 1.2; }
+input::-webkit-date-and-time-value { text-align: left; margin: 0; }
+.card, .form { overflow-wrap: anywhere; }
