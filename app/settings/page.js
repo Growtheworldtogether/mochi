@@ -118,7 +118,7 @@ export default async function Settings({ searchParams }) {
           <li>Open <strong>Shortcuts › Automation › +</strong>, choose <strong>Time of Day</strong>, set the first time below, Daily, and <strong>Run Immediately</strong>.</li>
           <li>Add <strong>Get Contents of URL</strong> with this address:<CopyBox value={alarmUrl} label="Alarm check address" /></li>
           <li>Add <strong>Get Dictionary Value</strong>, Key: <strong>ring</strong>.</li>
-          <li>Add <strong>If</strong> Dictionary Value <strong>is</strong> <strong>yes</strong>, and inside it <strong>Start Timer</strong> for 1 second.</li>
+          <li>Add <strong>If</strong>: Dictionary Value <strong>has any value</strong>. Inside it (between If and Otherwise), add <strong>Start Timer</strong> for 1 second.</li>
           <li>Make the same automation for each time: <strong>{alarmTimes.length ? alarmTimes.join(', ') : 'none yet: no task rings the alarm'}</strong>. When her meal times change, these change too.</li>
         </ol>
       </section>

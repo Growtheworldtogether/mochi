@@ -3,10 +3,13 @@ import { alarmDue } from '@/lib/reminders';
 
 export const dynamic = 'force-dynamic';
 
-/** For the iPhone Shortcut: ring is "yes" when the alarm should go off now. Text, because Shortcuts compares text easily. */
+/**
+ * For the iPhone Shortcut. "ring" is only there when the alarm should go off now, so the Shortcut's
+ * "If Dictionary Value has any value" is all it needs (Shortcuts offers no "is" for dictionary values).
+ */
 export async function GET(request) {
   const c = await fromPhone(request);
   if (c.error) return c.error;
   const it = await alarmDue(c.s, c.now);
-  return Response.json(it ? { ring: 'yes', title: `${c.s.kitten_name}: ${it.name}`, late: it.lateMin } : { ring: 'no' });
+  return Response.json(it ? { ring: 'yes', title: `${c.s.kitten_name}: ${it.name}`, late: it.lateMin } : { quiet: 'nothing late' });
 }
