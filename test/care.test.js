@@ -287,3 +287,50 @@ test('task icons fit the task', async () => {
   assert.equal(iconFor({ title: 'Deworming', category: 'health' }), 'pill');
   assert.equal(iconFor({ title: 'Anything', category: 'care', icon: 'star' }), 'star');
 });
+
+import { tickWeigh, block, forClient } from '../lib/today.js';
+import { weeklyGain, goodWeight, saveLog } from '../lib/health.js';
+import { followUps, planVaccines } from '../lib/vaccines.js';
+import { heroFor } from '../lib/hero.js';
+
+test('saving a weight ticks off Weigh her, and only that', async () => {
+  const when = at('2026-12-11T10:00');
+  assert.equal((await items(s, when)).find((i) => i.name === 'Weigh her').done, false);
+  assert.ok(forClient(await items(s, when)).find((i) => i.name === 'Weigh her').weigh);
+  await saveLog('2026-12-11', { weight: 950 });
+  assert.equal(await tickWeigh(s, when, 'Me'), 1);
+  const after = await items(s, when);
+  assert.equal(after.find((i) => i.name === 'Weigh her').done, true);
+  assert.equal(after.filter((i) => i.done).length, 1);
+  assert.equal(await tickWeigh(s, when, 'Me'), 0);
+  assert.equal((await q('SELECT weight_g FROM health_logs'))[0].weight_g, 950);
+});
+
+test('weights in kilograms are refused', () => {
+  assert.ok(goodWeight(950));
+  assert.ok(!goodWeight(0.95));
+  assert.ok(!goodWeight(1.2));
+});
+
+test('weekly gain uses a week back when there is one', () => {
+  const w = [{ logged_on: '2026-12-01', weight_g: 800 }, { logged_on: '2026-12-08', weight_g: 900 }, { logged_on: '2026-12-11', weight_g: 940 }];
+  assert.deepEqual(weeklyGain(w), { perWeek: 98, since: '2026-12-01', days: 10 });
+  assert.equal(weeklyGain(w.slice(0, 1)), null);
+  assert.equal(weeklyGain([w[1], w[2]]).perWeek, 93);
+});
+
+test('parts of the day include Afternoon, and late wording reads well', () => {
+  assert.deepEqual([8, 11, 12, 16, 17, 20].map(block), ['Morning', 'Morning', 'Afternoon', 'Afternoon', 'Evening', 'Bedtime']);
+  const h = heroFor({ summary: { done: 1, total: 4 }, mood: 'hungry', items: [{ name: 'Wash bowls', done: false, state: 'late', lateMin: 30 }] }, 10);
+  assert.equal(h.title, 'Overdue: Wash bowls');
+});
+
+test('vaccine dates follow the vet gap until 16 weeks', async () => {
+  assert.deepEqual(followUps('2026-12-15', 3, BIRTH), ['2027-01-05', '2027-01-26', '2027-02-16']);
+  assert.deepEqual(followUps('2026-12-15', 4, BIRTH), ['2027-01-12', '2027-02-09']);
+  assert.deepEqual(followUps('2027-02-10', 3, BIRTH), []);
+  await run("INSERT INTO records (kind, title, given_on, created_at) VALUES ('vaccine', 'Vaccine', '2026-12-15', 'x')");
+  await planVaccines(s, '2026-12-15', 3);
+  const v = await q("SELECT title, due_on, estimate FROM milestones WHERE title LIKE 'Vaccine%' ORDER BY due_on");
+  assert.deepEqual(v.map((m) => [m.title, m.due_on, m.estimate]), [['Vaccine, dose 2', '2027-01-05', 0], ['Vaccine, dose 3', '2027-01-26', 0], ['Vaccine, dose 4', '2027-02-16', 0]]);
+});

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import Shell from '@/components/Shell';
 import Confirm from '@/components/Confirm';
 import FoodForm from '@/components/FoodForm';
+import SupplyForm from '@/components/SupplyForm';
 import Icon from '@/components/Icon';
 import { requireUser } from '@/lib/session';
 import { isNight } from '@/lib/night';
@@ -20,6 +21,8 @@ export default async function Food({ searchParams }) {
   const plan = await portionPlan(s, now, meals);
   const foods = await q('SELECT * FROM foods WHERE active = 1 ORDER BY id');
   const supplies = await supplyList(s, now);
+  const shareSum = foods.reduce((a, f) => a + Number(f.share), 0);
+  const shareLeft = Math.max(0, 100 - shareSum);
 
   return (
     <Shell active="health" ok={sp.ok} error={sp.error} night={isNight(now)}>
@@ -52,6 +55,10 @@ export default async function Food({ searchParams }) {
         )}
       </section>
 
+      {foods.length > 1 && shareSum !== 100 ? (
+        <div className="note note-warn">Her foods&apos; shares add up to {shareSum}%, not 100%. The app scales them to fit, but set them so they total 100% to be sure the split is what you meant.</div>
+      ) : null}
+
       {foods.map((f) => (
         <details key={f.id} className="card">
           <summary style={{ fontWeight: 700, cursor: 'pointer' }}>Edit {f.name}</summary>
@@ -61,7 +68,7 @@ export default async function Food({ searchParams }) {
       ))}
       <details className="card" open={!foods.length}>
         <summary style={{ fontWeight: 700, cursor: 'pointer' }}>+ Add a food</summary>
-        <div style={{ marginTop: 10 }}><FoodForm action={saveFood} weightG={plan.weightG} /></div>
+        <div style={{ marginTop: 10 }}><FoodForm action={saveFood} weightG={plan.weightG} shareLeft={foods.length ? shareLeft : 100} /></div>
       </details>
 
       <section className="group">
@@ -87,22 +94,7 @@ export default async function Food({ searchParams }) {
 
       <details className="card">
         <summary style={{ fontWeight: 700, cursor: 'pointer' }}>+ Add a supply</summary>
-        <form action={saveSupply} className="form" style={{ marginTop: 12 }}>
-          <div className="two">
-            <label className="field">Name<input name="name" required maxLength={60} placeholder="Kitten pouches, litter…" /></label>
-            <label className="field">Kind<select name="kind" defaultValue="food"><option value="food">Food</option><option value="litter">Litter</option><option value="other">Other</option></select></label>
-          </div>
-          <label className="field">Which food (for food)<select name="food_id" defaultValue=""><option value="">None</option>{foods.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
-          <div className="two">
-            <label className="field">Amount<input name="amount" type="number" step="0.1" min="0" placeholder="e.g. 12 or 1.5" /></label>
-            <label className="field">Counted in<select name="unit" defaultValue="items"><option value="items">Pouches or cans</option><option value="g">Grams</option><option value="kg">Kilograms</option></select></label>
-          </div>
-          <div className="two">
-            <label className="field">Grams in each pouch or can<input name="item_g" type="number" min="1" placeholder="e.g. 85" /></label>
-            <label className="field">Litter: days one lasts<input name="guess_days" type="number" min="1" placeholder="A guess, e.g. 21" /></label>
-          </div>
-          <button className="btn btn-primary" type="submit">Add, counting from today</button>
-        </form>
+        <SupplyForm action={saveSupply} foods={foods.map((f) => ({ id: f.id, name: f.name, kind: f.kind, unit_g: f.unit_g }))} />
       </details>
     </Shell>
   );

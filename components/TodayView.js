@@ -35,6 +35,9 @@ export default function TodayView({ initial, hour }) {
   const [data, setData] = useState(initial);
   const [busy, setBusy] = useState(null);
   const [hop, setHop] = useState(false);
+  const [weighing, setWeighing] = useState(null);
+  const [grams, setGrams] = useState('');
+  const [weighErr, setWeighErr] = useState('');
   const loadedAt = useRef(Date.now());
 
   async function refresh() {
@@ -65,6 +68,26 @@ export default function TodayView({ initial, hour }) {
     }
   }
 
+  // Weigh her: tapping the task asks for the weight, saves it to Health and ticks the task off in one go.
+  const press = (i) => (i.weigh && !i.done ? (setWeighing(i), setGrams(''), setWeighErr('')) : tick(i.slotId));
+
+  async function saveWeight(e) {
+    e.preventDefault();
+    const g = Number(grams);
+    if (!Number.isInteger(g) || g < 50 || g > 15000) { setWeighErr(g > 0 && g < 50 ? 'That looks like kilograms. Enter grams, e.g. 950.' : 'Enter her weight in whole grams, e.g. 950.'); return; }
+    setBusy(weighing.slotId);
+    try {
+      const r = await fetch('/api/weight', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ grams: g }) });
+      if (r.status === 401) { location.href = '/login'; return; }
+      const next = await r.json();
+      if (!r.ok) { setWeighErr(next.error || 'Could not save. Try again.'); return; }
+      setData(next); loadedAt.current = Date.now(); setWeighing(null);
+      setHop(false); requestAnimationFrame(() => setHop(true)); setTimeout(() => setHop(false), 1100);
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function dismiss(id) {
     const r = await fetch('/api/tip', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
     if (r.ok) setData(await r.json());
@@ -75,7 +98,7 @@ export default function TodayView({ initial, hour }) {
   const later = items.filter((i) => !i.done && i.state === 'later');
   const done = items.filter((i) => i.done);
   const pct = summary.total ? Math.round((summary.done / summary.total) * 100) : 0;
-  const blocks = ['Morning', 'Midday', 'Evening', 'Bedtime'].map((b) => [b, later.filter((i) => i.block === b)]).filter(([, l]) => l.length);
+  const blocks = ['Morning', 'Afternoon', 'Evening', 'Bedtime'].map((b) => [b, later.filter((i) => i.block === b)]).filter(([, l]) => l.length);
   const w = heroWords(data, hour);
   const h = { ...w, cls: CLS[w.period], deco: DECO[w.period]() };
   const sub = (i) => [i.category === 'meal' && portion ? portion : i.detail, `${i.state === 'late' ? 'was due' : 'due'} ${i.day ?? i.time}`].filter(Boolean).join(' · ');
@@ -116,7 +139,7 @@ export default function TodayView({ initial, hour }) {
           <section className="group">
             <h2 className="label label-hot">Now</h2>
             {now.map((i) => (
-              <button key={i.key} type="button" disabled={busy === i.slotId} onClick={() => tick(i.slotId)}
+              <button key={i.key} type="button" disabled={busy === i.slotId} onClick={() => press(i)}
                 className={`task ${i.state === 'late' ? 'task-late' : 'task-now'}${busy === i.slotId ? ' ticking' : ''}`}>
                 <Icon name={i.icon} />
                 <span className="task-text">
@@ -139,7 +162,7 @@ export default function TodayView({ initial, hour }) {
                 <h3 className="sublabel">{b}</h3>
                 <div className="list">
                   {list.map((i) => (
-                    <button key={i.key} type="button" className={`row${busy === i.slotId ? ' ticking' : ''}`} disabled={busy === i.slotId} onClick={() => tick(i.slotId)}>
+                    <button key={i.key} type="button" className={`row${busy === i.slotId ? ' ticking' : ''}`} disabled={busy === i.slotId} onClick={() => press(i)}>
                       <Icon name={i.icon} />
                       <span className="row-name">{i.name}{i.category === 'meal' && portion ? <small className="row-portion">{portion}</small> : null}</span>
                       <span className="row-time">{i.time}</span>
@@ -150,6 +173,22 @@ export default function TodayView({ initial, hour }) {
               </div>
             ))}
           </section>
+        ) : null}
+
+        {weighing ? (
+          <div className="sheet-bg" onClick={(e) => { if (e.target === e.currentTarget) setWeighing(null); }}>
+            <form className="sheet" onSubmit={saveWeight} role="dialog" aria-modal="true" aria-labelledby="weigh-title">
+              <div className="sheet-head"><Icon name={weighing.icon} /><strong id="weigh-title">Weigh her</strong></div>
+              <p className="small muted" style={{ margin: 0 }}>Weigh a bowl, then her sitting in it, and take the bowl away.</p>
+              <label className="field">Weight in grams<input type="number" inputMode="numeric" autoFocus value={grams} onChange={(e) => { setGrams(e.target.value); setWeighErr(''); }} placeholder="e.g. 950" /></label>
+              {weighErr ? <div className="note note-warn" role="alert">{weighErr}</div> : null}
+              <button className="btn btn-primary btn-block" type="submit" disabled={busy === weighing.slotId}>Save and tick off</button>
+              <div className="btn-row" style={{ justifyContent: 'space-between' }}>
+                <button type="button" className="link-btn" onClick={() => setWeighing(null)}>Cancel</button>
+                <button type="button" className="link-btn" onClick={() => { const id = weighing.slotId; setWeighing(null); tick(id); }}>Tick off without a weight</button>
+              </div>
+            </form>
+          </div>
         ) : null}
 
         {!items.length ? <p className="empty">Nothing planned for today. Add tasks in Settings, Reminders and tasks.</p> : null}

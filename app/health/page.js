@@ -5,7 +5,9 @@ import Shell from '@/components/Shell';
 import Confirm from '@/components/Confirm';
 import { requireUser } from '@/lib/session';
 import { q } from '@/lib/db';
-import { warnings, STOOLS } from '@/lib/health';
+import { warnings, STOOLS, weeklyGain } from '@/lib/health';
+import { weeks as ageWeeks } from '@/lib/kitten';
+import { daysBetween } from '@/lib/time';
 import { saveHealth, deleteHealth } from './actions';
 
 export const dynamic = 'force-dynamic';
@@ -15,12 +17,17 @@ const g = (n) => Number(n).toLocaleString('en-US');
 
 export default async function Health({ searchParams }) {
   const sp = await searchParams;
-  const { now } = await requireUser();
+  const { s, now } = await requireUser();
   const weights = (await q('SELECT * FROM health_logs WHERE weight_g IS NOT NULL ORDER BY logged_on DESC LIMIT 8')).reverse();
   const latest = weights.at(-1);
-  const before = weights.length > 1 ? weights.at(-2) : null;
-  const change = latest && before ? latest.weight_g - before.weight_g : null;
-  const max = Math.max(1, ...weights.map((w) => w.weight_g));
+  const gain = weeklyGain(weights);
+  // A light guide line: about 100 g a week is usual while she grows (to about 6 months). Starts from her first weight shown.
+  const growing = ageWeeks(s, now) < 26;
+  const target = (w) => (growing && weights.length > 1 ? Math.round(weights[0].weight_g + (daysBetween(weights[0].logged_on, w.logged_on) * 100) / 7) : null);
+  const all = weights.flatMap((w) => [w.weight_g, target(w)]).filter(Boolean);
+  const max = Math.max(1, ...all);
+  const lo = Math.min(...all) * 0.85; // bars start near her lightest weight, so the gain is visible
+  const px = (v) => Math.max(8, Math.round(8 + ((v - lo) / Math.max(1, max - lo)) * 56));
   const notes = await q('SELECT * FROM health_logs ORDER BY logged_on DESC LIMIT 10');
   const warn = await warnings(now);
   const today = now.toISODate();
@@ -43,12 +50,17 @@ export default async function Health({ searchParams }) {
               <div className="small muted" style={{ fontWeight: 600 }}>Weight, {d(latest.logged_on)}</div>
               <div className="big">{g(latest.weight_g)} g</div>
             </div>
-            {change !== null ? <span className={`pill${change <= 0 ? ' pill-hot' : ''}`}>{change > 0 ? '+' : ''}{g(change)} g since {d(before.logged_on)}</span> : null}
+            {gain ? <span className={`pill${gain.perWeek <= 0 ? ' pill-hot' : ''}`}>{gain.perWeek > 0 ? '+' : ''}{g(gain.perWeek)} g a week</span> : null}
           </div>
           {weights.length > 1 ? (
             <div className="bars" style={{ '--n': weights.length }} role="img" aria-label={`Weights: ${weights.map((w) => `${d(w.logged_on)} ${w.weight_g} grams`).join(', ')}`}>
-              {weights.map((w) => <div key={w.id}><i style={{ height: Math.max(8, Math.round((w.weight_g / max) * 64)) }} /><span>{d(w.logged_on)}</span></div>)}
+              {weights.map((w) => <div key={w.id}><b className="bar-box"><i style={{ height: px(w.weight_g) }} />{target(w) ? <em className="gain-target" style={{ bottom: px(target(w)) }} /> : null}</b><span>{d(w.logged_on)}</span></div>)}
             </div>
+          ) : null}
+          {gain ? (
+            <p className="small muted" style={{ margin: '10px 0 0' }}>
+              {gain.perWeek > 0 ? `Gaining about ${g(gain.perWeek)} g a week` : 'No gain'} since {d(gain.since)}.{growing ? ' Kittens usually gain about 100 g a week; the dashed line shows that pace. A steady gain matters more than the exact number.' : ''}
+            </p>
           ) : null}
         </section>
       ) : null}

@@ -15,7 +15,7 @@ async function readText(dataUrl, onProgress) {
   }
 }
 
-export default function FoodForm({ action, food, weightG }) {
+export default function FoodForm({ action, food, weightG, shareLeft = 100 }) {
   const f = food || {};
   const [kcal100, setKcal100] = useState(f.kcal_per_100g ?? '');
   const [unitG, setUnitG] = useState(f.unit_g ?? '');
@@ -66,7 +66,7 @@ export default function FoodForm({ action, food, weightG }) {
       <input type="hidden" name="label_photo" value={labelPhoto} />
       <input type="hidden" name="chart_photo" value={chartPhoto} />
       <div className="two">
-        <label className="field">Food name<input name="name" defaultValue={f.name ?? ''} required maxLength={60} placeholder="e.g. Kitten pouches" /></label>
+        <label className="field">Food name<input name="name" defaultValue={f.name ?? ''} required maxLength={60} placeholder="e.g. Pouches" /></label>
         <label className="field">Kind<select name="kind" defaultValue={f.kind ?? 'wet'}><option value="wet">Wet</option><option value="dry">Dry</option></select></label>
       </div>
       <div className="btn-row">
@@ -85,7 +85,7 @@ export default function FoodForm({ action, food, weightG }) {
         <label className="field">Grams per pouch or can<input name="unit_g" type="number" step="1" min="1" max="2000" value={unitG} onChange={(e) => setUnitG(e.target.value)} placeholder="Wet only" /></label>
       </div>
       <div className="two">
-        <label className="field">Share of her food (%)<input name="share" type="number" min="1" max="100" required defaultValue={f.share ?? 100} /><small>e.g. 70 wet, 30 dry</small></label>
+        <label className="field">Share of her food (%)<input name="share" type="number" min="1" max="100" required defaultValue={f.share ?? (shareLeft || '')} /><small>{f.id || shareLeft === 100 ? 'e.g. 70 wet, 30 dry' : shareLeft ? `${shareLeft}% is left over` : 'Her other foods already make 100%'}</small></label>
         <label className="field">Chart says (g a day)<input name="chart_g_per_day" type="number" min="1" max="2000" value={chart} onChange={(e) => setChart(e.target.value)} placeholder="Optional" /></label>
       </div>
       <button className="btn btn-primary btn-block" type="submit">Save food</button>
